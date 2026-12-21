@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Тест-марафон — Телекоммуникационные сети</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2316a34a'/%3E%3Cpath d='M18 33l9 9 19-20' fill='none' stroke='%23ffffff' stroke-width='7' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="topbar-inner">
+        <button type="button" class="brand brand-btn" id="btnBrandHome" title="На главную и к статистике">
+          <span class="brand-badge" aria-hidden="true">М</span>
+          <div class="brand-text">
+            <h1 class="brand-title">Тест-марафон</h1>
+            <span class="brand-subtitle" id="headerSubtitle">Загрузка вопросов…</span>
+          </div>
+        </button>
+
+        <div class="topbar-stats" id="topbarStats" aria-live="polite">
+          <span class="stat-pill stat-correct" title="Правильные ответы">
+            <span class="dot"></span><span id="statCorrect">0</span>
+          </span>
+          <span class="stat-pill stat-wrong" title="Неправильные ответы">
+            <span class="dot"></span><span id="statWrong">0</span>
+          </span>
+          <span class="stat-pill stat-skipped" title="Пропущенные вопросы">
+            <span class="dot"></span><span id="statSkipped">0</span>
+          </span>
+          <span class="stat-pill stat-timer" title="Затраченное время">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+            <span id="timerDisplay">00:00</span>
+          </span>
+        </div>
+
+        <div class="topbar-actions">
+          <button type="button" class="btn btn-ghost btn-sm" id="btnToggleHistory" title="Статистика и главная">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18"/><path d="M7 16v-5"/><path d="M12 16V8"/><path d="M17 16v-3"/></svg>
+            <span class="btn-label" id="btnToggleHistoryLabel">Статистика</span>
+            <span class="badge-count" id="historyCountBadge">0</span>
+          </button>
+          <button type="button" class="btn btn-ghost-danger btn-sm" id="btnResetAttempt" title="Сбросить текущую попытку">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
+            <span class="btn-label">Сбросить</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="progress-track" aria-hidden="true">
+        <div class="progress-fill" id="overallProgressFill" style="width: 0%"></div>
+      </div>
+    </header>
+
+    <main class="main-container">
+      <!-- Состояние загрузки / ошибки -->
+      <section id="loadingView" class="card center-state">
+        <div class="spinner" aria-hidden="true"></div>
+        <p id="loadingMessage">Загружаем вопросы теста…</p>
+      </section>
+
+      <!-- Экран прохождения теста -->
+      <section id="quizView" class="quiz-layout hidden" aria-label="Прохождение теста">
+        <!-- Мобильная компактная полоса номеров -->
+        <div class="mobile-nav-bar" aria-label="Быстрый переход к вопросам">
+          <div class="mobile-nav-strip" id="mobileNavStrip"></div>
+          <button type="button" class="btn btn-secondary btn-sm mobile-grid-trigger" id="btnOpenMobileGrid" aria-haspopup="dialog">
+            Сетка <span id="mobileAnsweredCount">0/0</span>
+          </button>
+        </div>
+
+        <div class="quiz-main">
+          <article class="card question-card" id="questionCard">
+            <div class="question-meta">
+              <div class="question-meta-left">
+                <span class="block-tag" id="questionBlockTag">ДЕ 1</span>
+                <span class="question-counter" id="questionCounter">Вопрос 1 из 98</span>
+              </div>
+              <span class="source-number" id="questionSourceNumber" title="Номер вопроса в исходном PDF"></span>
+            </div>
+
+            <h2 class="question-text" id="questionText"></h2>
+
+            <div class="options-list" id="optionsList" role="group" aria-label="Варианты ответа"></div>
+
+            <div class="feedback-banner hidden" id="feedbackBanner" role="status" aria-live="polite"></div>
+
+            <div class="question-actions desktop-actions">
+              <button type="button" class="btn btn-secondary" id="btnPrev">← Назад</button>
+              <button type="button" class="btn btn-skip" id="btnSkip">Пропустить</button>
+              <button type="button" class="btn btn-primary" id="btnNext">Далее →</button>
+              <button type="button" class="btn btn-success hidden" id="btnFinish">Завершить и итоги</button>
+            </div>
+
+            <p class="keyboard-hints" aria-hidden="true">
+              Горячие клавиши: <kbd>1</kbd>–<kbd>4</kbd> ответ · <kbd>←</kbd><kbd>→</kbd> навигация · <kbd>S</kbd> пропустить · <kbd>Enter</kbd> далее
+            </p>
+          </article>
+
+          <div class="resume-skipped-bar hidden" id="skippedHintBar">
+            <span id="skippedHintText"></span>
+            <button type="button" class="btn btn-skip btn-sm" id="btnJumpSkipped">Перейти к пропущенному</button>
+          </div>
+        </div>
+
+        <!-- Десктопная панель сетки вопросов -->
+        <aside class="card sidebar-nav" aria-label="Навигация по вопросам">
+          <div class="sidebar-header">
+            <h3>Вопросы</h3>
+            <span class="sidebar-progress-text" id="sidebarProgressText">0 / 98</span>
+          </div>
+
+          <div class="palette-legend">
+            <span class="legend-item"><i class="lg lg-correct"></i>верно</span>
+            <span class="legend-item"><i class="lg lg-wrong"></i>ошибка</span>
+            <span class="legend-item"><i class="lg lg-skipped"></i>пропуск</span>
+            <span class="legend-item"><i class="lg lg-empty"></i>не пройден</span>
+          </div>
+
+          <div class="question-palette" id="desktopPalette"></div>
+
+          <div class="sidebar-footer">
+            <button type="button" class="btn btn-skip btn-sm btn-block hidden" id="btnSidebarJumpSkipped">К пропущенному</button>
+            <button type="button" class="btn btn-success btn-sm btn-block hidden" id="btnSidebarFinish">Показать результаты</button>
+          </div>
+        </aside>
+      </section>
+
+      <!-- Экран результатов -->
+      <section id="resultsView" class="results-layout hidden" aria-label="Результаты прохождения">
+        <div class="card results-hero">
+          <div class="results-donut-wrap">
+            <svg class="donut-chart" viewBox="0 0 120 120" aria-hidden="true">
+              <circle class="donut-bg" cx="60" cy="60" r="50" />
+              <circle class="donut-ring-wrong" cx="60" cy="60" r="50" id="donutWrong" />
+              <circle class="donut-ring-correct" cx="60" cy="60" r="50" id="donutCorrect" />
+            </svg>
+            <div class="donut-center">
+              <strong id="resultPercentMain">0%</strong>
+              <span>верно</span>
+            </div>
+          </div>
+
+          <div class="results-summary-info">
+            <h2 class="results-title">Марафон завершён</h2>
+            <p class="results-subtitle" id="resultsSubtitle">Результаты сохранены в браузере.</p>
+
+            <div class="results-metrics">
+              <div class="metric-card metric-correct">
+                <span class="metric-label">Правильных</span>
+                <strong class="metric-value" id="resCorrectVal">0</strong>
+                <span class="metric-sub" id="resCorrectPct">0%</span>
+              </div>
+              <div class="metric-card metric-wrong">
+                <span class="metric-label">Неправильных</span>
+                <strong class="metric-value" id="resWrongVal">0</strong>
+                <span class="metric-sub" id="resWrongPct">0%</span>
+              </div>
+              <div class="metric-card metric-time">
+                <span class="metric-label">Общее время</span>
+                <strong class="metric-value" id="resTimeVal">00:00</strong>
+                <span class="metric-sub" id="resTotalSub">из 98 вопросов</span>
+              </div>
+            </div>
+
+            <div class="results-actions">
+              <button type="button" class="btn btn-primary" id="btnRestartFromResults">Пройти заново</button>
+              <button type="button" class="btn btn-secondary" id="btnScrollToReview">Просмотр ответов</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="results-analytics-grid">
+          <div class="card panel-card">
+            <div class="panel-header">
+              <h3>Статистика по блокам (ДЕ)</h3>
+              <span class="panel-hint">Нажмите на блок для фильтра</span>
+            </div>
+            <div class="block-stats-list" id="blockStatsList"></div>
+          </div>
+
+          <div class="card panel-card">
+            <div class="panel-header">
+              <h3>Частые ошибки (последние 5 попыток)</h3>
+              <button type="button" class="btn btn-ghost-danger btn-xs" id="btnClearHistoryResults">Очистить историю</button>
+            </div>
+            <div class="attempts-strip" id="resultsAttemptsStrip"></div>
+            <div class="mistakes-chart" id="resultsMistakesChart"></div>
+          </div>
+        </div>
+
+        <section class="card review-section" id="reviewSection">
+          <div class="review-header">
+            <div>
+              <h3>Разбор теста с правильными ответами</h3>
+              <p class="panel-hint" id="reviewCountHint"></p>
+            </div>
+            <div class="review-controls">
+              <div class="segmented" role="group" aria-label="Фильтр по результату">
+                <button type="button" class="seg-btn active" data-review-filter="all">Все</button>
+                <button type="button" class="seg-btn" data-review-filter="wrong">Ошибки</button>
+                <button type="button" class="seg-btn" data-review-filter="correct">Верные</button>
+              </div>
+              <select class="select-control" id="reviewBlockSelect" aria-label="Фильтр по блоку ДЕ">
+                <option value="all">Все блоки (ДЕ)</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="review-list" id="reviewList"></div>
+        </section>
+      </section>
+
+      <!-- Стартовая страница / Статистика (по умолчанию) -->
+      <section id="historyView" class="results-layout hidden" aria-label="Главная и статистика последних 5 попыток">
+        <div class="card home-hero">
+          <div class="home-hero-main">
+            <span class="block-tag" id="homeMetaTag">98 вопросов · 7 блоков</span>
+            <h2 class="home-title" id="homeTitle">Тест-марафон: Телекоммуникационные сети</h2>
+            <p class="home-subtitle" id="homeSubtitle">
+              Режим тренировки в стиле «Марафон»: мгновенная проверка с фиксацией ответа, перемешивание вопросов и вариантов, автопереход и пропуск вопросов с возвратом.
+            </p>
+
+            <div class="home-attempt-banner hidden" id="homeAttemptBanner"></div>
+
+            <div class="home-actions">
+              <button type="button" class="btn btn-primary btn-lg" id="btnHomeStart">Начать тест</button>
+              <button type="button" class="btn btn-secondary hidden" id="btnHomeReview">Разбор последней попытки</button>
+              <button type="button" class="btn btn-ghost-danger hidden" id="btnHomeRestart">Начать заново</button>
+            </div>
+          </div>
+
+          <div class="home-blocks-preview" id="homeBlocksPreview" aria-label="Состав теста по блокам"></div>
+        </div>
+
+        <div class="card panel-card">
+          <div class="panel-header">
+            <div>
+              <h3>Статистика последних 5 попыток</h3>
+              <p class="panel-hint">Нажмите на столбик частой ошибки, чтобы перейти к этому вопросу.</p>
+            </div>
+            <div class="header-btn-group">
+              <button type="button" class="btn btn-ghost-danger btn-sm" id="btnClearHistoryPanel">Очистить историю</button>
+            </div>
+          </div>
+
+          <div class="attempts-strip" id="historyAttemptsStrip"></div>
+          <div class="mistakes-chart" id="historyMistakesChart"></div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Мобильная закреплённая панель действий во время теста -->
+    <div class="mobile-bottom-bar hidden" id="mobileBottomBar">
+      <button type="button" class="btn btn-secondary btn-mob" id="btnPrevMob" aria-label="Предыдущий вопрос">←</button>
+      <button type="button" class="btn btn-skip btn-mob" id="btnSkipMob">Пропустить</button>
+      <button type="button" class="btn btn-primary btn-mob" id="btnNextMob">Далее →</button>
+      <button type="button" class="btn btn-success btn-mob hidden" id="btnFinishMob">Итоги</button>
+    </div>
+  </div>
+
+  <!-- Модальное окно сетки вопросов для мобильных -->
+  <div class="modal-backdrop hidden" id="mobileGridModal" role="dialog" aria-modal="true" aria-labelledby="mobileGridTitle">
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <h3 id="mobileGridTitle">Все вопросы</h3>
+        <button type="button" class="btn-icon-close" id="btnCloseMobileGrid" aria-label="Закрыть">✕</button>
+      </div>
+      <div class="palette-legend modal-legend">
+        <span class="legend-item"><i class="lg lg-correct"></i>верно</span>
+        <span class="legend-item"><i class="lg lg-wrong"></i>ошибка</span>
+        <span class="legend-item"><i class="lg lg-skipped"></i>пропуск</span>
+        <span class="legend-item"><i class="lg lg-empty"></i>не пройден</span>
+      </div>
+      <div class="question-palette modal-palette" id="mobilePalette"></div>
+    </div>
+  </div>
+
+  <!-- Модальное окно подтверждения -->
+  <div class="modal-backdrop hidden" id="confirmModal" role="dialog" aria-modal="true" aria-labelledby="confirmTitle">
+    <div class="modal-dialog">
+      <h3 id="confirmTitle">Подтверждение</h3>
+      <p id="confirmMessage"></p>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-secondary" id="btnConfirmCancel">Отмена</button>
+        <button type="button" class="btn btn-danger" id="btnConfirmOk">Подтвердить</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js" defer></script>
+</body>
+</html>
