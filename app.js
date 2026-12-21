@@ -5,8 +5,6 @@
   const STORAGE_HISTORY_KEY = "marathon_test_v1_history";
   const MAX_HISTORY_ATTEMPTS = 5;
   const DONUT_CIRCUMFERENCE = 2 * Math.PI * 50;
-  const AUTO_ADVANCE_CORRECT_MS = 1100;
-  const AUTO_ADVANCE_WRONG_MS = 1800;
 
   let dataset = null;
   let blocksById = new Map();
@@ -30,8 +28,6 @@
 
   let timerInterval = null;
   let lastTickAt = null;
-  let autoAdvanceTimeout = null;
-  let autoAdvanceDelayMs = 0;
   let confirmCallback = null;
 
   // DOM references
@@ -476,49 +472,9 @@
     return "empty";
   }
 
-  function clearAutoAdvance() {
-    if (autoAdvanceTimeout !== null) {
-      window.clearTimeout(autoAdvanceTimeout);
-      autoAdvanceTimeout = null;
-    }
-    autoAdvanceDelayMs = 0;
-    const bar = el.feedbackBanner.querySelector(".feedback-countdown-bar");
-    if (bar) bar.remove();
-    const pauseBtn = el.feedbackBanner.querySelector(".feedback-pause-btn");
-    if (pauseBtn) pauseBtn.remove();
-  }
-
-  function scheduleAutoAdvance(isRight) {
-    clearAutoAdvance();
-    if (activeView !== "quiz") return;
-
-    const delay = isRight ? AUTO_ADVANCE_CORRECT_MS : AUTO_ADVANCE_WRONG_MS;
-    autoAdvanceDelayMs = delay;
-
-    autoAdvanceTimeout = window.setTimeout(() => {
-      autoAdvanceTimeout = null;
-      autoAdvanceDelayMs = 0;
-      if (activeView !== "quiz") return;
-
-      const stats = getProgressStats();
-      if (stats.remaining === 0) {
-        finishAttempt();
-        return;
-      }
-
-      const nextIdx = findNextUnansweredIndex(state.currentIndex, true);
-      if (nextIdx !== -1) {
-        state.currentIndex = nextIdx;
-        saveCurrentState();
-        renderQuiz();
-      }
-    }, delay);
-  }
-
   /* -------------------- View Switching -------------------- */
 
   function setView(view) {
-    clearAutoAdvance();
     if (view === "quiz") {
       syncTimerTick();
     } else {
@@ -722,30 +678,12 @@
       const isRight = selected === q.correctIndex;
       el.feedbackBanner.classList.remove("hidden", "is-correct", "is-wrong");
       el.feedbackBanner.classList.add(isRight ? "is-correct" : "is-wrong");
-      el.feedbackBanner.innerHTML = "";
-
-      const msgSpan = document.createElement("span");
-      msgSpan.textContent = isRight
+      el.feedbackBanner.textContent = isRight
         ? "Верно! Ответ зафиксирован."
         : "Неверно. Ответ зафиксирован — правильный вариант выделен зелёным.";
-      el.feedbackBanner.appendChild(msgSpan);
-
-      if (autoAdvanceTimeout !== null && autoAdvanceDelayMs > 0) {
-        const pauseBtn = document.createElement("button");
-        pauseBtn.type = "button";
-        pauseBtn.className = "feedback-pause-btn";
-        pauseBtn.textContent = "Остаться";
-        pauseBtn.addEventListener("click", clearAutoAdvance);
-        el.feedbackBanner.appendChild(pauseBtn);
-
-        const bar = document.createElement("div");
-        bar.className = "feedback-countdown-bar";
-        bar.style.animationDuration = `${autoAdvanceDelayMs}ms`;
-        el.feedbackBanner.appendChild(bar);
-      }
     } else {
       el.feedbackBanner.classList.add("hidden");
-      el.feedbackBanner.innerHTML = "";
+      el.feedbackBanner.textContent = "";
     }
 
     // Navigation buttons (desktop + mobile)
@@ -777,7 +715,6 @@
 
   function goToQuestion(index) {
     if (index < 0 || index >= dataset.questions.length) return;
-    clearAutoAdvance();
     state.currentIndex = index;
     saveCurrentState();
     renderQuiz();
@@ -793,8 +730,6 @@
     state.skipped = state.skipped.filter((id) => id !== q.id);
 
     saveCurrentState();
-    const isRight = origOptIdx === q.correctIndex;
-    scheduleAutoAdvance(isRight);
     renderQuiz();
   }
 
@@ -821,7 +756,6 @@
   }
 
   function skipCurrentQuestion() {
-    clearAutoAdvance();
     const q = getOrderedQuestions()[state.currentIndex];
     if (state.answers[q.id] !== undefined) {
       goNext();
@@ -867,7 +801,6 @@
   }
 
   function finishAttempt() {
-    clearAutoAdvance();
     const stats = getProgressStats();
     if (stats.remaining > 0) {
       const nextIdx = findNextUnansweredIndex(state.currentIndex, true);
@@ -918,7 +851,6 @@
   }
 
   function resetCurrentAttempt() {
-    clearAutoAdvance();
     stopTimer();
     state = {
       currentIndex: 0,
