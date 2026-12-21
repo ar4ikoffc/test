@@ -633,10 +633,11 @@
     el.mobilePalette.querySelectorAll(".q-num-btn").forEach(applyStatus);
     el.mobileNavStrip.querySelectorAll(".q-num-btn").forEach(applyStatus);
 
-    // Center active button in mobile horizontal strip
+    // Center active button inside mobile horizontal strip without scrolling the whole page
     const activeStripBtn = el.mobileNavStrip.querySelector(`.q-num-btn[data-index="${state.currentIndex}"]`);
-    if (activeStripBtn) {
-      activeStripBtn.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" });
+    if (activeStripBtn && el.mobileNavStrip.clientWidth > 0) {
+      const targetLeft = activeStripBtn.offsetLeft - (el.mobileNavStrip.clientWidth - activeStripBtn.offsetWidth) / 2;
+      el.mobileNavStrip.scrollTo({ left: Math.max(0, targetLeft), behavior: "smooth" });
     }
 
     // Skipped hints & finish buttons
