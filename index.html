@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>Тест-марафон — Телекоммуникационные сети</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2316a34a'/%3E%3Cpath d='M18 33l9 9 19-20' fill='none' stroke='%23ffffff' stroke-width='7' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
-  <link rel="stylesheet" href="styles.css?v=3">
+  <link rel="stylesheet" href="styles.css?v=4">
 </head>
 <body>
   <div class="app-shell">
@@ -20,11 +20,14 @@
         </button>
 
         <div class="topbar-stats" id="topbarStats" aria-live="polite">
-          <span class="stat-pill stat-correct" title="Правильные ответы">
+          <span class="stat-pill stat-correct" id="statCorrectPill" title="Правильные ответы">
             <span class="dot"></span><span id="statCorrect">0</span>
           </span>
-          <span class="stat-pill stat-wrong" title="Неправильные ответы">
+          <span class="stat-pill stat-wrong" id="statWrongPill" title="Неправильные ответы">
             <span class="dot"></span><span id="statWrong">0</span>
+          </span>
+          <span class="stat-pill stat-answered hidden" id="statAnsweredPill" title="Отвечено вопросов">
+            <span class="dot"></span><span id="statAnswered">0/0</span>
           </span>
           <span class="stat-pill stat-skipped" title="Пропущенные вопросы">
             <span class="dot"></span><span id="statSkipped">0</span>
@@ -111,9 +114,10 @@
             <span class="sidebar-progress-text" id="sidebarProgressText">0 / 98</span>
           </div>
 
-          <div class="palette-legend">
-            <span class="legend-item"><i class="lg lg-correct"></i>верно</span>
-            <span class="legend-item"><i class="lg lg-wrong"></i>ошибка</span>
+          <div class="palette-legend" id="desktopLegend">
+            <span class="legend-item legend-graded"><i class="lg lg-correct"></i>верно</span>
+            <span class="legend-item legend-graded"><i class="lg lg-wrong"></i>ошибка</span>
+            <span class="legend-item legend-exam hidden"><i class="lg lg-answered"></i>отвечен</span>
             <span class="legend-item"><i class="lg lg-skipped"></i>пропуск</span>
             <span class="legend-item"><i class="lg lg-empty"></i>не пройден</span>
           </div>
@@ -171,7 +175,7 @@
           </div>
         </div>
 
-        <div class="results-analytics-grid">
+        <div class="results-analytics-grid" id="resultsAnalyticsGrid">
           <div class="card panel-card">
             <div class="panel-header">
               <h3>Статистика по блокам (ДЕ)</h3>
@@ -180,7 +184,7 @@
             <div class="block-stats-list" id="blockStatsList"></div>
           </div>
 
-          <div class="card panel-card">
+          <div class="card panel-card" id="resultsMistakesCard">
             <div class="panel-header">
               <h3>Частые ошибки (последние 5 попыток)</h3>
               <button type="button" class="btn btn-ghost-danger btn-xs" id="btnClearHistoryResults">Очистить историю</button>
@@ -219,19 +223,65 @@
             <span class="block-tag" id="homeMetaTag">98 вопросов · 7 блоков</span>
             <h2 class="home-title" id="homeTitle">Тест-марафон: Телекоммуникационные сети</h2>
             <p class="home-subtitle" id="homeSubtitle">
-              Режим тренировки в стиле «Марафон»: мгновенная проверка с фиксацией ответа, перемешивание вопросов и вариантов и пропуск вопросов с возвратом.
+              Выберите режим подготовки: полный марафон, тренировка по отдельным блокам ДЕ или симуляция реального теста без моментальных результатов.
             </p>
+
+            <div class="mode-tabs" role="tablist" aria-label="Режим прохождения">
+              <button type="button" class="mode-tab active" role="tab" aria-selected="true" data-mode="marathon">Марафон</button>
+              <button type="button" class="mode-tab" role="tab" aria-selected="false" data-mode="blocks">По блокам ДЕ</button>
+              <button type="button" class="mode-tab" role="tab" aria-selected="false" data-mode="exam">Реальный тест</button>
+            </div>
+
+            <div class="mode-options" id="modeOptions">
+              <p class="mode-note" id="modeNoteMarathon">
+                Все 98 вопросов с мгновенной проверкой и фиксацией ответа. Полные попытки сохраняются в статистику последних 5 прохождений.
+              </p>
+
+              <div class="mode-config hidden" id="modeConfigBlocks">
+                <p class="mode-note">Выберите один или несколько блоков ДЕ в списке (все вопросы выбранных блоков, мгновенная проверка).</p>
+                <div class="mode-inline-row">
+                  <button type="button" class="btn btn-secondary btn-xs" id="btnSelectAllBlocks">Выбрать все</button>
+                  <button type="button" class="btn btn-ghost btn-xs" id="btnClearBlocks">Снять все</button>
+                  <span class="mode-count-pill" id="selectedBlocksSummary">Выбрано: 0 вопр.</span>
+                </div>
+              </div>
+
+              <div class="mode-config hidden" id="modeConfigExam">
+                <p class="mode-note">Без моментальной проверки — ответы можно менять до завершения. Итоги и разбор откроются только в конце.</p>
+                <div class="exam-count-row">
+                  <span class="exam-label">Вопросов в варианте:</span>
+                  <div class="exam-presets" role="group" aria-label="Количество вопросов">
+                    <button type="button" class="preset-btn" data-exam-count="10">10</button>
+                    <button type="button" class="preset-btn active" data-exam-count="15">15</button>
+                    <button type="button" class="preset-btn" data-exam-count="20">20</button>
+                    <button type="button" class="preset-btn" data-exam-count="30">30</button>
+                  </div>
+                  <input type="number" class="exam-count-input" id="examCountInput" min="1" max="98" value="15" aria-label="Своё количество вопросов">
+                </div>
+                <label class="checkbox-row">
+                  <input type="checkbox" id="examAllBlocksCheck" checked>
+                  <span>Брать вопросы из всех блоков ДЕ</span>
+                </label>
+              </div>
+            </div>
 
             <div class="home-attempt-banner hidden" id="homeAttemptBanner"></div>
 
             <div class="home-actions">
-              <button type="button" class="btn btn-primary btn-lg" id="btnHomeStart">Начать тест</button>
+              <button type="button" class="btn btn-primary btn-lg" id="btnHomeStart">Начать марафон</button>
+              <button type="button" class="btn btn-secondary hidden" id="btnHomeResume">Продолжить тест</button>
               <button type="button" class="btn btn-secondary hidden" id="btnHomeReview">Разбор последней попытки</button>
-              <button type="button" class="btn btn-ghost-danger hidden" id="btnHomeRestart">Начать заново</button>
+              <button type="button" class="btn btn-ghost-danger hidden" id="btnHomeRestart">Сбросить</button>
             </div>
           </div>
 
-          <div class="home-blocks-preview" id="homeBlocksPreview" aria-label="Состав теста по блокам"></div>
+          <div class="home-blocks-panel">
+            <div class="home-blocks-header">
+              <span class="home-blocks-title" id="homeBlocksTitle">Состав теста по блокам</span>
+              <span class="home-blocks-hint" id="homeBlocksHint">Нажмите на блок для тренировки</span>
+            </div>
+            <div class="home-blocks-preview" id="homeBlocksPreview" aria-label="Состав теста по блокам"></div>
+          </div>
         </div>
 
         <div class="card panel-card">
@@ -267,9 +317,10 @@
         <h3 id="mobileGridTitle">Все вопросы</h3>
         <button type="button" class="btn-icon-close" id="btnCloseMobileGrid" aria-label="Закрыть">✕</button>
       </div>
-      <div class="palette-legend modal-legend">
-        <span class="legend-item"><i class="lg lg-correct"></i>верно</span>
-        <span class="legend-item"><i class="lg lg-wrong"></i>ошибка</span>
+      <div class="palette-legend modal-legend" id="mobileLegend">
+        <span class="legend-item legend-graded"><i class="lg lg-correct"></i>верно</span>
+        <span class="legend-item legend-graded"><i class="lg lg-wrong"></i>ошибка</span>
+        <span class="legend-item legend-exam hidden"><i class="lg lg-answered"></i>отвечен</span>
         <span class="legend-item"><i class="lg lg-skipped"></i>пропуск</span>
         <span class="legend-item"><i class="lg lg-empty"></i>не пройден</span>
       </div>
@@ -289,6 +340,6 @@
     </div>
   </div>
 
-  <script src="app.js?v=3" defer></script>
+  <script src="app.js?v=4" defer></script>
 </body>
 </html>
